@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ビットコイン価格ライブ</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: #0a0e1a;
+      color: #fff;
+      font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+
+    header h1 {
+      font-size: clamp(1.4rem, 4vw, 2rem);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #c9a84c;
+    }
+
+    header .subtitle {
+      margin-top: 6px;
+      font-size: 0.85rem;
+      color: #8899aa;
+      letter-spacing: 0.04em;
+    }
+
+    .card {
+      background: #111827;
+      border: 1px solid #1e2d40;
+      border-radius: 20px;
+      padding: 40px 48px;
+      width: 100%;
+      max-width: 520px;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.5);
+      text-align: center;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #1c2a3a;
+      border-radius: 999px;
+      padding: 6px 16px;
+      font-size: 0.78rem;
+      color: #c9a84c;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      margin-bottom: 28px;
+    }
+
+    .badge .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #22c55e;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    .price-jpy {
+      font-size: clamp(2.4rem, 8vw, 4rem);
+      font-weight: 800;
+      color: #f5e27a;
+      letter-spacing: -0.01em;
+      line-height: 1;
+      transition: color 0.4s;
+    }
+
+    .price-jpy .currency {
+      font-size: 0.45em;
+      color: #c9a84c;
+      vertical-align: middle;
+      margin-right: 4px;
+    }
+
+    .change-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 14px;
+      min-height: 32px;
+    }
+
+    .change-arrow {
+      font-size: 1.6rem;
+      line-height: 1;
+      transition: color 0.4s;
+    }
+
+    .change-amount {
+      font-size: 1rem;
+      font-weight: 600;
+      transition: color 0.4s;
+    }
+
+    .up   { color: #22c55e; }
+    .down { color: #ef4444; }
+    .flat { color: #6b7280; }
+
+    .divider {
+      border: none;
+      border-top: 1px solid #1e2d40;
+      margin: 28px 0;
+    }
+
+    .price-usd-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .price-usd-label {
+      font-size: 0.82rem;
+      color: #6b7280;
+      letter-spacing: 0.04em;
+    }
+
+    .price-usd-value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: #d1d5db;
+      transition: color 0.4s;
+    }
+
+    .price-usd-value .currency {
+      font-size: 0.6em;
+      color: #9ca3af;
+      margin-right: 2px;
+    }
+
+    .footer-row {
+      margin-top: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .last-updated {
+      font-size: 0.75rem;
+      color: #4b5563;
+      text-align: left;
+    }
+
+    .last-updated span {
+      color: #6b7280;
+    }
+
+    .btn-refresh {
+      background: #1e3a5f;
+      color: #93c5fd;
+      border: 1px solid #2563eb44;
+      border-radius: 10px;
+      padding: 8px 18px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .btn-refresh:hover { background: #1e4080; }
+    .btn-refresh:active { transform: scale(0.96); }
+    .btn-refresh:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .progress-bar {
+      margin-top: 20px;
+      height: 3px;
+      background: #1e2d40;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #2563eb, #c9a84c);
+      border-radius: 999px;
+      width: 100%;
+      transform-origin: left;
+      transition: none;
+    }
+
+    .error-msg {
+      margin-top: 16px;
+      padding: 10px 16px;
+      background: #2d1515;
+      border: 1px solid #7f1d1d;
+      border-radius: 10px;
+      font-size: 0.78rem;
+      color: #fca5a5;
+      display: none;
+    }
+
+    @media (max-width: 400px) {
+      .card { padding: 28px 20px; }
+      .footer-row { flex-direction: column; align-items: stretch; }
+      .btn-refresh { text-align: center; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>₿ ビットコイン価格ライブ</h1>
+  <p class="subtitle">Bitcoin (BTC) — リアルタイム価格</p>
+</header>
+
+<div class="card">
+  <div class="badge">
+    <span class="dot"></span>
+    LIVE
+  </div>
+
+  <div class="price-jpy" id="priceJpy">
+    <span class="currency">¥</span><span id="jpyValue">---</span>
+  </div>
+
+  <div class="change-row" id="changeRow">
+    <span class="change-arrow flat" id="arrow">—</span>
+    <span class="change-amount flat" id="changeAmount">前回比 ---</span>
+  </div>
+
+  <hr class="divider" />
+
+  <div class="price-usd-row">
+    <span class="price-usd-label">USD / ドル</span>
+    <div class="price-usd-value" id="priceUsd">
+      <span class="currency">$</span><span id="usdValue">---</span>
+    </div>
+  </div>
+
+  <div class="footer-row">
+    <div class="last-updated">
+      最終更新<br />
+      <span id="lastTime">---</span>
+    </div>
+    <button class="btn-refresh" id="btnRefresh" onclick="fetchPrice()">更新</button>
+  </div>
+
+  <div class="progress-bar">
+    <div class="progress-fill" id="progressFill"></div>
+  </div>
+
+  <div class="error-msg" id="errorMsg"></div>
+</div>
+
+<script>
+  const API_URL = 'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=jpy,usd';
+  const INTERVAL_MS = 30000;
+
+  let prevJpy = null;
+  let timer = null;
+  let progressAnim = null;
+
+  const jpyEl       = document.getElementById('jpyValue');
+  const usdEl       = document.getElementById('usdValue');
+  const arrowEl     = document.getElementById('arrow');
+  const changeEl    = document.getElementById('changeAmount');
+  const lastTimeEl  = document.getElementById('lastTime');
+  const btnRefresh  = document.getElementById('btnRefresh');
+  const errorMsg    = document.getElementById('errorMsg');
+  const progressFill= document.getElementById('progressFill');
+
+  function fmtJpy(v) {
+    return v.toLocaleString('ja-JP', { maximumFractionDigits: 0 });
+  }
+
+  function fmtUsd(v) {
+    return v.toLocaleString('en-US', { maximumFractionDigits: 0 });
+  }
+
+  function fmtTime(d) {
+    return d.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+
+  function updateChange(currentJpy) {
+    if (prevJpy === null) {
+      arrowEl.textContent = '—';
+      arrowEl.className = 'change-arrow flat';
+      changeEl.textContent = '前回比 ---';
+      changeEl.className = 'change-amount flat';
+      return;
+    }
+    const diff = currentJpy - prevJpy;
+    if (diff > 0) {
+      arrowEl.textContent = '↑';
+      arrowEl.className = 'change-arrow up';
+      changeEl.textContent = `+¥${fmtJpy(diff)}`;
+      changeEl.className = 'change-amount up';
+    } else if (diff < 0) {
+      arrowEl.textContent = '↓';
+      arrowEl.className = 'change-arrow down';
+      changeEl.textContent = `-¥${fmtJpy(Math.abs(diff))}`;
+      changeEl.className = 'change-amount down';
+    } else {
+      arrowEl.textContent = '—';
+      arrowEl.className = 'change-arrow flat';
+      changeEl.textContent = '変動なし';
+      changeEl.className = 'change-amount flat';
+    }
+  }
+
+  function startProgress() {
+    clearTimeout(progressAnim);
+    progressFill.style.transition = 'none';
+    progressFill.style.transform = 'scaleX(1)';
+    // next tick
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        progressFill.style.transition = `transform ${INTERVAL_MS}ms linear`;
+        progressFill.style.transform = 'scaleX(0)';
+      });
+    });
+  }
+
+  async function fetchPrice() {
+    btnRefresh.disabled = true;
+    errorMsg.style.display = 'none';
+
+    try {
+      const res = await fetch(API_URL);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const jpy = data.bitcoin.jpy;
+      const usd = data.bitcoin.usd;
+
+      updateChange(jpy);
+      prevJpy = jpy;
+
+      jpyEl.textContent = fmtJpy(jpy);
+      usdEl.textContent = fmtUsd(usd);
+      lastTimeEl.textContent = fmtTime(new Date());
+
+      startProgress();
+      scheduleNext();
+    } catch (e) {
+      errorMsg.textContent = `取得エラー: ${e.message}。しばらくしてから再試行してください。`;
+      errorMsg.style.display = 'block';
+      scheduleNext();
+    } finally {
+      btnRefresh.disabled = false;
+    }
+  }
+
+  function scheduleNext() {
+    clearTimeout(timer);
+    timer = setTimeout(fetchPrice, INTERVAL_MS);
+  }
+
+  fetchPrice();
+</script>
+
+</body>
+</html>
